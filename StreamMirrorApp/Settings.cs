@@ -340,6 +340,32 @@ public static class Settings
         },
         new()
         {
+            Key = "headset_gaze_circle", Group = GroupPlacement, Kind = SettingKind.Toggle, Default = "0",
+            Label = "Gaze circle in the headset, never on stream",
+            Description = "A faint white circle in the headset where your eyes look, so you can check while you play that your eye tracking works and that the stream's ring lands where you look. Only you see it: it never reaches the stream.\n\n**OpenXR games:** in both eyes.\n\n**SteamVR games:** SteamVR's picture, which the stream comes from, holds everything shown in the headset. So the circle shows only to the eye the stream doesn't take, and it goes away while a capture from the headset runs.\n\n**Live:** a running game shows the change at once.",
+        },
+        new()
+        {
+            Key = "headset_gaze_circle_strength", Group = GroupPlacement, Kind = SettingKind.Slider, Default = "0.2",
+            Min = 0.05, Max = 0.6, Step = 0.05, Unit = ValueUnit.Percent,
+            Label = "Circle strength",
+            Description = "How strongly the gaze circle shows. Keep it faint, so it doesn't pull your eyes.\n\n**Live:** a running game shows the change at once.",
+        },
+        new()
+        {
+            Key = "headset_gaze_circle_size", Group = GroupPlacement, Kind = SettingKind.Slider, Default = "1",
+            Min = 0.25, Max = 3, Step = 0.05, Unit = ValueUnit.Percent,
+            Label = "Circle size",
+            Description = "The gaze circle's size, as a share of the stream's ring: at 100 % it is exactly the ring viewers see, so what lies inside it is what the ring surrounds on the stream. Smaller sits tighter on your target; larger stays further out of the way.\n\n**Live:** a running game shows the change at once.",
+        },
+        new()
+        {
+            Key = "headset_gaze_circle_focus", Group = GroupPlacement, Kind = SettingKind.Toggle, Default = "1",
+            Label = "Tighten with the ring when you focus",
+            Description = "The circle shrinks when you hold your gaze still, by as much and as fast as the stream's ring does (Ring page: Dwell time and Dwell tightening), so it shows the ring's size as viewers see it. Off keeps it at one size.\n\nWith the stream's ring switched off, the circle keeps one size.\n\n**Live:** a running game shows the change at once.",
+        },
+        new()
+        {
             Key = "use_raw_gaze", Group = GroupPlacement, Kind = SettingKind.Toggle, Default = "0",
             Label = "Ignore Quad-Views-Foveated's focus offsets",
             Description = "Legacy placement.\n\nQuad-Views-Foveated lets you shift its sharp region; switch this on to keep that shift from moving the ring.",

@@ -56,6 +56,11 @@ namespace stream_mirror {
         float offsetX = 0.f;       // Trim, fractions of the image height (+X right, +Y up).
         float offsetY = 0.f;
         bool headsetMarker = false;
+        // A faint circle in the headset where the eyes look, for the streamer alone: never in the stream.
+        bool headsetGazeCircle = false;
+        float headsetGazeCircleStrength = 0.2f; // Its opacity, 0..1.
+        float headsetGazeCircleSize = 1.f;      // Its radius, in rings: 1 = the stream's ring.
+        bool headsetGazeCircleFocus = true;     // It tightens with the stream's ring during a dwell.
         // Crop.
         bool cropEnabled = false;
         float cropAspect = 16.f / 9.f; // 0 = free (cropWidth counts).

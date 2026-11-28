@@ -1,7 +1,8 @@
 // StreamMirror VR - OpenXR layer: what the headset shows for the settings app - the calibration marker (only while
 // headset_marker=1 in the settings file, which only the settings app sets - nothing pressed in a game can switch it on),
-// the capture countdown and the edge finder. Drawn into the layer's own see-through images (premultiplied alpha), which
-// go over the game's frame as a layer of their own; never into the game's images.
+// the faint gaze circle (headset_gaze_circle=1), the capture countdown and the edge finder. Drawn into the layer's own
+// see-through images (premultiplied alpha), which go over the game's frame as a layer of their own; never into the game's
+// images, so the stream (taken from the game's images) never shows them.
 #pragma once
 
 #include "../core/renderer.h"
@@ -21,6 +22,8 @@ namespace stream_mirror::layer {
         // the same marker, drawn into it with its window, lands where the wide image has it.
         // Draws a ring at ndc (-1..1, up positive) into the image; radius as a fraction of the image height.
         void draw(const SourceImage& image, const float ndc[2], float radius, const float color[3], const float* window = nullptr);
+        // Draws the gaze circle at ndc: a thin white ring of that radius, strength = its opacity (0..1).
+        void drawCircle(const SourceImage& image, const float ndc[2], float radius, float strength, const float* window = nullptr);
         // Draws the capture countdown (1..99 s) centred at ndc (-1..1, up positive); height = the digits' height as a
         // fraction of the image height.
         void drawCountdown(const SourceImage& image, int seconds, const float ndc[2], float height, const float* window = nullptr);
@@ -51,6 +54,7 @@ namespace stream_mirror::layer {
         Microsoft::WRL::ComPtr<ID3D11PixelShader> _pixelShader;
         Microsoft::WRL::ComPtr<ID3D11PixelShader> _digitsShader;
         Microsoft::WRL::ComPtr<ID3D11PixelShader> _barsShader;
+        Microsoft::WRL::ComPtr<ID3D11PixelShader> _circleShader;
         Microsoft::WRL::ComPtr<ID3D11Buffer> _constants;
         Microsoft::WRL::ComPtr<ID3D11BlendState> _blend;
         Microsoft::WRL::ComPtr<ID3D11RasterizerState> _rasterizer;

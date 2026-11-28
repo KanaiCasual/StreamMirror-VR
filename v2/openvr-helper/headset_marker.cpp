@@ -57,6 +57,7 @@ namespace stream_mirror {
         if (_countdown != vr::k_ulOverlayHandleInvalid && vr::VROverlay()) vr::VROverlay()->DestroyOverlay(_countdown);
         if (_edges != vr::k_ulOverlayHandleInvalid && vr::VROverlay()) vr::VROverlay()->DestroyOverlay(_edges);
         if (_edgesActive != vr::k_ulOverlayHandleInvalid && vr::VROverlay()) vr::VROverlay()->DestroyOverlay(_edgesActive);
+        if (_circle != vr::k_ulOverlayHandleInvalid && vr::VROverlay()) vr::VROverlay()->DestroyOverlay(_circle);
     }
 
     // The edge finder's quad reaches this far beyond the eye's view on each side, as a fraction of the view: the
@@ -263,8 +264,8 @@ namespace stream_mirror {
             return;
         }
         // The ring's spot in the eye's image (NDC, up positive) -> a direction in that eye's view, then into head space.
-        const float tanX = view.fov.left + (output.markerNdc[eye][0] + 1.f) * 0.5f * (view.fov.right - view.fov.left);
-        const float tanY = view.fov.down + (output.markerNdc[eye][1] + 1.f) * 0.5f * (view.fov.up - view.fov.down);
+        const float tanX = view.fov.left + (output.gazeNdc[eye][0] + 1.f) * 0.5f * (view.fov.right - view.fov.left);
+        const float tanY = view.fov.down + (output.gazeNdc[eye][1] + 1.f) * 0.5f * (view.fov.up - view.fov.down);
         const EyePose& pose = input.eyeInHead[eye];
         Vec3 direction = Rotate(Normalize(pose.orientation), Vec3{tanX, tanY, -1.f});
         const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
@@ -272,7 +273,7 @@ namespace stream_mirror {
         const Vec3 at{pose.position.x + direction.x * Distance, pose.position.y + direction.y * Distance, pose.position.z + direction.z * Distance};
         // The ring's radius, as the fraction of the image height it is, becomes an angle: the bracket box (which sits at
         // BoxHalf of the overlay's half-width) gets that half-size two metres out.
-        const float tanRadius = output.markerRadius * (view.fov.up - view.fov.down);
+        const float tanRadius = output.gazeRadius * (view.fov.up - view.fov.down);
         const float width = std::clamp(2.f * Distance * tanRadius / BoxHalf, 0.02f, 1.5f);
         vr::IVROverlay* overlay = vr::VROverlay();
         // Head-locked, facing the head (x right, y up, z towards the viewer).
@@ -285,6 +286,82 @@ namespace stream_mirror {
         }
     }
 
+    // The gaze circle, side by side: the half of the eye the stream is taken from stays clear (SteamVR's mirror of that eye
+    // has every overlay in it), the other eye's half has a thin white ring at CircleHalf of the half's half-size, its line
+    // `line` wide in the half's -1..1 square.
+    static std::vector<uint8_t> CirclePixels(int otherEye, float line) {
+        constexpr float CircleHalf = 0.8f;
+        std::vector<uint8_t> pixels(size_t(2 * Size) * Size * 4, 0);
+        const int x0 = otherEye == 0 ? 0 : Size;
+        for (int y = 0; y < Size; y++) {
+            for (int x = 0; x < Size; x++) {
+                int covered = 0;
+                for (int sy = 0; sy < 4; sy++) {
+                    for (int sx = 0; sx < 4; sx++) {
+                        const float nx = ((x + (sx + 0.5f) / 4.f) / Size) * 2.f - 1.f;
+                        const float ny = ((y + (sy + 0.5f) / 4.f) / Size) * 2.f - 1.f;
+                        if (std::fabs(std::sqrt(nx * nx + ny * ny) - CircleHalf) < line * 0.5f) covered++;
+                    }
+                }
+                uint8_t* p = &pixels[(size_t(y) * 2 * Size + x0 + x) * 4];
+                p[0] = p[1] = p[2] = 255;
+                p[3] = uint8_t(covered * 255 / 16);
+            }
+        }
+        return pixels;
+    }
+
+    void HeadsetMarker::updateCircle(const FrameOutput& output, const FrameInput& input, int eye, bool otherEyeRead) {
+        vr::IVROverlay* overlay = vr::VROverlay();
+        const int other = eye == 0 ? 1 : 0;
+        const EyeView& view = input.views[other];
+        if (!overlay || !output.gazeCircle || otherEyeRead || !view.valid) {
+            hideCircle();
+            return;
+        }
+        if (_circle == vr::k_ulOverlayHandleInvalid) {
+            if (overlay->CreateOverlay("kanaicasual.gazemirror.gazecircle", "StreamMirror VR gaze circle", &_circle) != vr::VROverlayError_None) {
+                _circle = vr::k_ulOverlayHandleInvalid;
+                return;
+            }
+            overlay->SetOverlayFlag(_circle, vr::VROverlayFlags_SideBySide_Parallel, true);
+            Log("marker: the gaze circle is shown to the eye the stream does not take");
+        }
+        // SteamVR scales the whole picture with the circle's size, so the line is drawn thinner in a larger circle to keep
+        // the same weight in the headset as the ring's size has - down to about one and a half texels. It follows the size
+        // setting alone: the tightening during a dwell changes the size every frame, and redrawing then costs.
+        const float line = std::max(0.035f / std::max(output.gazeCircleSize, 0.01f), 0.024f);
+        if (_circleEye != other || std::fabs(line - _circleLine) > 0.0005f) {
+            const std::vector<uint8_t> pixels = CirclePixels(other, line);
+            overlay->SetOverlayRaw(_circle, const_cast<uint8_t*>(pixels.data()), 2 * Size, Size, 4);
+            _circleEye = other;
+            _circleLine = line;
+        }
+        // Two metres out along the other eye's line of sight through where it looks, at the circle's size (the circle sits
+        // at 0.8 of the quad's half-width).
+        const float tanX = view.fov.left + (output.gazeNdc[other][0] + 1.f) * 0.5f * (view.fov.right - view.fov.left);
+        const float tanY = view.fov.down + (output.gazeNdc[other][1] + 1.f) * 0.5f * (view.fov.up - view.fov.down);
+        const EyePose& pose = input.eyeInHead[other];
+        Vec3 direction = Rotate(Normalize(pose.orientation), Vec3{tanX, tanY, -1.f});
+        const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+        direction = {direction.x / length, direction.y / length, direction.z / length};
+        const Vec3 at{pose.position.x + direction.x * Distance, pose.position.y + direction.y * Distance, pose.position.z + direction.z * Distance};
+        const float tanRadius = output.gazeCircleRadius * (view.fov.up - view.fov.down);
+        const vr::HmdMatrix34_t m = {{{1, 0, 0, at.x}, {0, 1, 0, at.y}, {0, 0, 1, at.z}}};
+        overlay->SetOverlayTransformTrackedDeviceRelative(_circle, vr::k_unTrackedDeviceIndex_Hmd, &m);
+        overlay->SetOverlayWidthInMeters(_circle, std::clamp(2.f * Distance * tanRadius / 0.8f, 0.02f, 6.f));
+        overlay->SetOverlayAlpha(_circle, std::clamp(output.gazeCircleStrength, 0.f, 1.f));
+        if (!_circleShown) {
+            overlay->ShowOverlay(_circle);
+            _circleShown = true;
+        }
+    }
+
+    void HeadsetMarker::hideCircle() {
+        if (_circleShown && vr::VROverlay()) vr::VROverlay()->HideOverlay(_circle);
+        _circleShown = false;
+    }
+
     void HeadsetMarker::hideMarker() {
         if (_shown && vr::VROverlay()) vr::VROverlay()->HideOverlay(_handle);
         _shown = false;
@@ -292,6 +369,7 @@ namespace stream_mirror {
 
     void HeadsetMarker::hide() {
         hideMarker();
+        hideCircle();
         updateCountdown(0);
         if (_edgesShown && vr::VROverlay()) {
             if (_edges != vr::k_ulOverlayHandleInvalid) vr::VROverlay()->HideOverlay(_edges);

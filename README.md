@@ -159,8 +159,8 @@ The page list follows the program's purpose: **Status**, **Mirror** and **Deskto
 no more than Status and Mirror. Then come the three pages of the **gaze ring** (Gaze, Ring and Desktop ring), the **headset** pages
 (Quad Views and Layers), and About. Each page has an icon, and a narrow window shows the icons alone. A green dot on
 Status means the mirror shows a game right now. Under the pages, **Quick switches** turn the mirror window, the gaze
-ring, the desktop cover, quad views, the quad views diagnostics and the debug view on or off; each one works the switch
-on its page.
+ring, the headset gaze circle, the desktop cover, quad views, the quad views diagnostics and the debug view on or off;
+each one works the switch on its page.
 
 ### Status
 
@@ -405,6 +405,14 @@ its size from the Ring page. The app greys the choice out once it knows the head
 - **Usual viewing distance** sets the distance the mirror uses to place the ring (a cockpit panel is close, the world
   is far): the mirror shows one eye, and the two eyes see close things in different places.
 - **Ignore Quad-Views-Foveated's focus offsets** appears with the **Legacy** placement method, the one it belongs to.
+
+**Headset gaze circle:** a faint white circle in the headset where your eyes look, for you alone: it never reaches the
+stream. With it you check while you play that your eye tracking works and that the ring lands where you look. At
+**Circle size** 100 % it is exactly the stream's ring, and with **Tighten with the ring when you focus** it shrinks
+during a dwell as the ring does. **Circle strength** sets how faint it is. In OpenXR games the layer draws it into its
+own layer over the game, in both eyes. In SteamVR games the stream is SteamVR's own picture, which holds everything in
+the headset, so the helper shows the circle to the other eye only and hides it during a capture from the headset. The
+**Headset circle** quick switch turns it on and off.
 
 ### Ring
 

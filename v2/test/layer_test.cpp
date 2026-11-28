@@ -2291,6 +2291,83 @@ int wmain(int argc, wchar_t** argv) {
                 const bool readDefault = pixelAt(awayU, gv, away, &awayAlpha);
                 Check(readDefault && awayAlpha == 255, "ring_only=1 in [default] forces nothing: the game's picture, opaque");
                 DeleteFileW(desktopRingFile.c_str());
+                // The faint gaze circle: in the headset - a layer of the layer's own over the game's frame, with a white ring
+                // around where the mirrored eye looks - and never in the picture OBS gets: that stays the same, pixel for
+                // pixel, on the circle's line and in its middle.
+                writeSettings("");
+                const unsigned circleLayersOff = g_lastLayerCount;
+                const float cu = frames->gazeU, cv = frames->gazeV, cr = 0.05f * float(frames->height) / float(frames->width);
+                const float circleAt[3][2] = {{cu + cr, cv}, {cu - cr, cv}, {cu, cv}};
+                int pictureOff[3][3] = {}, pictureOn[3][3] = {};
+                bool readCircle = true;
+                for (int k = 0; k < 3; k++) readCircle = pixelAt(circleAt[k][0], circleAt[k][1], pictureOff[k]) && readCircle;
+                writeSettings("headset_gaze_circle=1\nheadset_gaze_circle_strength=0.6\n");
+                for (int k = 0; k < 3; k++) readCircle = pixelAt(circleAt[k][0], circleAt[k][1], pictureOn[k]) && readCircle;
+                bool sameInStream = readCircle;
+                for (int k = 0; k < 3; k++) {
+                    for (int c = 0; c < 3; c++) sameInStream = sameInStream && pictureOff[k][c] == pictureOn[k][c];
+                }
+                // The overlay of the mirrored eye, read back: white (r = g = b) pixels across the radius `rings` ring radii
+                // out from where the eye looks, left and right, and the alpha in the middle.
+                const auto readCircleOverlay = [&](float rings, int& white, int& middleAlpha) {
+                    white = 0;
+                    middleAlpha = -1;
+                    if (g_lastOverlay.viewCount <= uint32_t(test.eye)) return;
+                    const auto own = g_ownSwapchains.find(g_lastOverlay.views[test.eye].subImage.swapchain);
+                    const int last = own != g_ownSwapchains.end() ? own->second.lastReleased : -1;
+                    if (last < 0 || size_t(last) >= own->second.images.size()) return;
+                    D3D11_TEXTURE2D_DESC desc{};
+                    own->second.images[last]->GetDesc(&desc);
+                    desc.Usage = D3D11_USAGE_STAGING;
+                    desc.BindFlags = 0;
+                    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                    desc.MiscFlags = 0;
+                    ComPtr<ID3D11Texture2D> staging;
+                    gameDevice->CreateTexture2D(&desc, nullptr, &staging);
+                    if (!staging) return;
+                    gameContext->CopyResource(staging.Get(), own->second.images[last].Get());
+                    D3D11_MAPPED_SUBRESOURCE seen{};
+                    if (FAILED(gameContext->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &seen))) return;
+                    const auto at = [&](int x, int y) { return static_cast<const uint8_t*>(seen.pData) + size_t(y) * seen.RowPitch + size_t(x) * 4; };
+                    const int gx = int(cu * desc.Width), gy = int(cv * desc.Height), r = int(rings * 0.05f * desc.Height);
+                    for (int dx = r - 4; dx <= r + 4; dx++) {
+                        for (const int x : {gx + dx, gx - dx}) {
+                            if (x < 0 || x >= int(desc.Width)) continue;
+                            const uint8_t* p = at(x, gy);
+                            if (p[3] > 60 && p[0] > 60 && p[0] == p[1] && p[1] == p[2]) white++;
+                        }
+                    }
+                    middleAlpha = at(gx, gy)[3];
+                    gameContext->Unmap(staging.Get(), 0);
+                };
+                const unsigned circleLayersOn = g_lastLayerCount;
+                int onLine = 0, middleAlpha = -1;
+                readCircleOverlay(1.f, onLine, middleAlpha);
+                printf("       gaze circle: %u layer(s) off, %u on; %d white pixels on its line in the overlay, alpha %d in its middle\n", circleLayersOff,
+                       circleLayersOn, onLine, middleAlpha);
+                Check(sameInStream, "headset_gaze_circle=1: the picture OBS gets is the same, on the circle's line and in its middle");
+                Check(circleLayersOn == circleLayersOff + 1 && onLine >= 2 && middleAlpha == 0,
+                      "and the circle is in the headset: a white ring in the layer's own overlay, around where the eye looks");
+                // headset_gaze_circle_size=2: the line moves out to twice the ring's radius and leaves the ring's own.
+                writeSettings("headset_gaze_circle=1\nheadset_gaze_circle_strength=0.6\nheadset_gaze_circle_size=2\n");
+                int atRing = 0, atTwice = 0, unused = -1;
+                readCircleOverlay(1.f, atRing, unused);
+                readCircleOverlay(2.f, atTwice, unused);
+                printf("       gaze circle at size 2: %d white pixels at the ring's radius, %d at twice it\n", atRing, atTwice);
+                Check(atRing == 0 && atTwice >= 2, "headset_gaze_circle_size=2: the circle in the headset is twice the ring's size");
+                // Focus: a held gaze tightens the stream's ring by dwell_shrink, and the circle with it - at size 2 and a
+                // half's tightening, back onto the ring's own radius. The dwell settles in about a second of frames.
+                writeSettings("headset_gaze_circle=1\nheadset_gaze_circle_strength=0.6\nheadset_gaze_circle_size=2\ndwell_ms=1\ndwell_shrink=0.5\n");
+                for (int i = 0; i < 60; i++) {
+                    Sleep(20);
+                    frameWithPanel();
+                }
+                int focusAtRing = 0, focusAtTwice = 0;
+                readCircleOverlay(1.f, focusAtRing, unused);
+                readCircleOverlay(2.f, focusAtTwice, unused);
+                printf("       gaze circle focused (size 2, dwell_shrink 0.5): %d white pixels at the ring's radius, %d at twice it\n", focusAtRing, focusAtTwice);
+                Check(focusAtRing >= 2 && focusAtTwice == 0, "headset_gaze_circle_focus: the circle tightens with the stream's ring during a dwell");
+                writeSettings("");
             }
             if (panelSignal) UnmapViewOfFile(const_cast<LONG*>(panelSignal));
             if (panelSignalMapping) CloseHandle(panelSignalMapping);
