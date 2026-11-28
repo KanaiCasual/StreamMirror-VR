@@ -595,6 +595,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
         }
         const FrameOutput output = pipeline.frame(input);
         marker.update(output, input, eye);
+        // A capture takes the other eye's picture too (its countdown first): the circle in that eye goes away meanwhile.
+        marker.updateCircle(output, input, eye, pipeline.snapshotDue() || output.countdownSeconds > 0);
         marker.updateCountdown(output.countdownSeconds);
         marker.updateEdges(output, input, device.Get());
     }

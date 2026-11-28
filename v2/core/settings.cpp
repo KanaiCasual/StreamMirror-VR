@@ -320,6 +320,10 @@ namespace stream_mirror {
             else if (key == "offset_x") fresh.offsetX = Number(value, 0.f, -1.f, 1.f);
             else if (key == "offset_y") fresh.offsetY = Number(value, 0.f, -1.f, 1.f);
             else if (key == "headset_marker") fresh.headsetMarker = Flag(value, false);
+            else if (key == "headset_gaze_circle") fresh.headsetGazeCircle = Flag(value, false);
+            else if (key == "headset_gaze_circle_strength") fresh.headsetGazeCircleStrength = Number(value, 0.2f, 0.02f, 1.f);
+            else if (key == "headset_gaze_circle_size") fresh.headsetGazeCircleSize = Number(value, 1.f, 0.1f, 5.f);
+            else if (key == "headset_gaze_circle_focus") fresh.headsetGazeCircleFocus = Flag(value, true);
             else if (key == "crop_enabled") fresh.cropEnabled = Flag(value, false);
             else if (key == "crop_aspect") {
                 float w = 0, h = 0;

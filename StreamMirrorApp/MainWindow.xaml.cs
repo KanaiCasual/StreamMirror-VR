@@ -192,6 +192,7 @@ public partial class MainWindow : Window
     private static readonly (string Title, string[] Keys)[] PlacementCards =
     [
         ("Where the ring lands", ["projection", "focus_distance", "offset_x", "offset_y"]),
+        ("Headset gaze circle", ["headset_gaze_circle", "headset_gaze_circle_strength", "headset_gaze_circle_size", "headset_gaze_circle_focus"]),
         ("Calibration", ["headset_marker", "use_raw_gaze"]),
     ];
 

@@ -46,12 +46,20 @@ namespace stream_mirror {
 
     struct FrameOutput {
         bool rendered = false;
-        // Calibration marker for the headset (headset_marker=1): per eye, NDC (-1..1, up positive); the producer that
-        // can draw into the headset shows a marker there.
+        // Where the eyes look, for what the headset shows there: per eye, NDC (-1..1, up positive), and the ring's radius
+        // as a fraction of the eye image height. Set while the calibration marker or the gaze circle is on.
+        float gazeNdc[2][2] = {};
+        float gazeRadius = 0.f;
+        // The calibration marker (headset_marker=1), in the ring's colour: the producer that can draw into the headset
+        // shows it at gazeNdc.
         bool marker = false;
-        float markerNdc[2][2] = {};
-        float markerRadius = 0.f; // Fraction of the eye image height.
         float markerColor[3] = {};
+        // The faint gaze circle (headset_gaze_circle=1), for the streamer alone: drawn where the stream never takes it.
+        bool gazeCircle = false;
+        float gazeCircleStrength = 0.f; // Its opacity, 0..1.
+        float gazeCircleRadius = 0.f;   // As gazeRadius: the ring's radius times headset_gaze_circle_size, tightened as
+                                        // the stream's ring is during a dwell (headset_gaze_circle_focus=1).
+        float gazeCircleSize = 1.f;     // headset_gaze_circle_size alone: the line width follows it, not the dwell.
         // The app's capture countdown, seconds left (0 = none): the producer shows the number in the middle of the view.
         int countdownSeconds = 0;
         // Where to draw it, per eye (NDC, -1..1, up positive): a point two metres straight ahead of the head, so both eyes

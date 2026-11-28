@@ -791,7 +791,9 @@ namespace stream_mirror::layer {
                 if (g->on12) g->on12->AcquireWrappedResources(&wrapped, 1);
                 g->marker.clear(image);
                 if (drawn && output.edgeBar > 0) g->marker.drawEdges(image, output.edges, eye == output.mirroredEye ? output.edgeBar : 0, window);
-                if (drawn && output.marker) g->marker.draw(image, output.markerNdc[eye], output.markerRadius, output.markerColor, window);
+                if (drawn && output.marker) g->marker.draw(image, output.gazeNdc[eye], output.gazeRadius, output.markerColor, window);
+                // Both eyes: the stream comes from the game's own images, never from this layer of ours.
+                if (drawn && output.gazeCircle) g->marker.drawCircle(image, output.gazeNdc[eye], output.gazeCircleRadius, output.gazeCircleStrength, window);
                 if (drawn && output.countdownSeconds > 0) g->marker.drawCountdown(image, output.countdownSeconds, output.countdownNdc[eye], output.countdownHeight[eye], window);
                 if (g->on12) {
                     g->on12->ReleaseWrappedResources(&wrapped, 1);
@@ -1337,7 +1339,7 @@ namespace stream_mirror::layer {
             input.snapshotLater = snapshotDue && !input.images[1 - mirrored];
             const FrameOutput output = g->pipeline.frame(input);
             if (g->on12) g->immediate11->Flush(); // Our work on the copies goes down the game's queue now.
-            if (output.edgeBar > 0 || output.marker || output.countdownSeconds > 0) DrawOverlay(frame, projection, output, windows, haveWindow);
+            if (output.edgeBar > 0 || output.marker || output.gazeCircle || output.countdownSeconds > 0) DrawOverlay(frame, projection, output, windows, haveWindow);
         }
 
         XrResult XRAPI_CALL OnEndFrame(XrSession session, const XrFrameEndInfo* frame) {

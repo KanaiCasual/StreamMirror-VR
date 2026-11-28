@@ -66,9 +66,9 @@ namespace stream_mirror {
                 _nextDue = (!scheduled || now - _nextDue > interval) ? now + interval : _nextDue + interval;
             }
         }
-        // The marker, the countdown and the edge finder need no reader: they are shown in the headset.
+        // The marker, the gaze circle, the countdown and the edge finder need no reader: they are shown in the headset.
         const SettingsSource::Signal* signal = _settings.signal();
-        _shownInHeadset = _settings.get().headsetMarker || (signal && (signal->countdown > 0 || signal->edgeTool != 0));
+        _shownInHeadset = _settings.get().headsetMarker || _settings.get().headsetGazeCircle || (signal && (signal->countdown > 0 || signal->edgeTool != 0));
         return _renderDue || _snapshotDue || _shownInHeadset;
     }
 
@@ -273,21 +273,28 @@ namespace stream_mirror {
             roll = 0.f;
         }
 
-        // The calibration marker: where the ring is, in each eye, as the headset should show it.
-        if (s.headsetMarker && input.gaze.valid) {
-            output.marker = true;
+        // Where the eyes look, in each eye, for the calibration marker and the gaze circle in the headset.
+        if ((s.headsetMarker || s.headsetGazeCircle) && input.gaze.valid) {
+            bool both = true;
             for (int e = 0; e < 2; e++) {
                 float point[2];
                 const EyeView& v = input.views[e];
                 if (v.valid && target(input, e, point)) {
-                    output.markerNdc[e][0] = point[0] / v.width * 2.f - 1.f;
-                    output.markerNdc[e][1] = 1.f - point[1] / v.height * 2.f;
+                    output.gazeNdc[e][0] = point[0] / v.width * 2.f - 1.f;
+                    output.gazeNdc[e][1] = 1.f - point[1] / v.height * 2.f;
                 } else {
-                    output.marker = false;
+                    both = false;
                 }
             }
-            output.markerRadius = s.radius;
+            output.gazeRadius = s.radius;
+            output.marker = both && s.headsetMarker;
             for (int i = 0; i < 3; i++) output.markerColor[i] = s.color[i];
+            output.gazeCircle = both && s.headsetGazeCircle;
+            output.gazeCircleStrength = s.headsetGazeCircleStrength;
+            // With the stream's ring off its dwell stands still (no target reaches it), so the circle keeps its size then.
+            const float tightened = s.headsetGazeCircleFocus && s.enabled ? _ring.sizeNow(s) : 1.f;
+            output.gazeCircleRadius = s.radius * s.headsetGazeCircleSize * tightened;
+            output.gazeCircleSize = s.headsetGazeCircleSize;
         }
 
         // The app's capture countdown, if one runs: the producer shows the seconds in the headset.

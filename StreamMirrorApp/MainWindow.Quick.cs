@@ -27,6 +27,8 @@ public partial class MainWindow
 
         Follow(Quick("Gaze ring", "\uEA3A", "Shows or hides the ring in the mirror, like the switch on the Ring page.\n\n**Live:** a running game shows the change at once."),
                _toggleBoxes["enabled"], click: false);
+        Follow(Quick("Headset circle", "\uE7B3", "Shows or hides the faint gaze circle in the headset, which only you see, like the switch on the Gaze page. Use it to check that your eye tracking works and that the stream's ring lands where you look.\n\n**Live:** a running game shows the change at once."),
+               _toggleBoxes["headset_gaze_circle"], click: false);
         Follow(Quick("Desktop cover", "\uE7F4", "Covers the VR game's own window while you play, like the switch on the Desktop cover page."), CoverEnabled, click: true);
 
         var quadViews = Quick("Quad views", "\uE8A9", "Switches StreamMirror VR's quad views layer on or off, like the switch on the Quad Views page.\n\nWindows asks for permission, and a game takes the change at its **next start**.");
@@ -74,7 +76,7 @@ public partial class MainWindow
     }
 
     /// <summary>Development aid for --screenshots: a quick switch works its page's control, and follows it back. Only the
-    /// switches that act at once without a prompt or a program to start (ring, diagnostics, debug view).</summary>
+    /// switches that act at once without a prompt or a program to start (ring, headset circle, diagnostics, debug view).</summary>
     public string ExerciseQuickSwitches()
     {
         var report = new System.Text.StringBuilder();
@@ -86,12 +88,15 @@ public partial class MainWindow
             quick.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, quick));
         }
 
-        var ring = Switch("Gaze ring");
-        var was = _values.GetValueOrDefault("enabled");
-        Flip(ring);
-        Check(_values.GetValueOrDefault("enabled") != was && _toggleBoxes["enabled"].IsChecked == ring.IsChecked, $"Gaze ring switch sets the ring: enabled {was} -> {_values.GetValueOrDefault("enabled")}");
-        _toggleBoxes["enabled"].IsChecked = was == "1";
-        Check(ring.IsChecked == (was == "1"), "the Ring page's switch moves the quick switch back");
+        foreach (var (label, key) in new[] { ("Gaze ring", "enabled"), ("Headset circle", "headset_gaze_circle") })
+        {
+            var quick = Switch(label);
+            var was = _values.GetValueOrDefault(key);
+            Flip(quick);
+            Check(_values.GetValueOrDefault(key) != was && _toggleBoxes[key].IsChecked == quick.IsChecked, $"{label} switch sets its setting: {key} {was} -> {_values.GetValueOrDefault(key)}");
+            _toggleBoxes[key].IsChecked = was == "1";
+            Check(quick.IsChecked == (was == "1"), $"the page's switch moves the {label} quick switch back");
+        }
 
         foreach (var (label, id) in new[] { ("Diagnostics", "diagnostics"), ("Debug view", "debug_focus") })
         {

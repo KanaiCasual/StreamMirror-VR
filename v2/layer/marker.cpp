@@ -30,6 +30,14 @@ float4 ps(V i) : SV_Target {
     float alpha = max(max(onHorizontal, onVertical), cross) * 0.9;
     return float4(color.rgb, alpha);
 }
+// The gaze circle: a thin white ring the size of the stream's ring, as faint as color.a says - for the streamer alone.
+float4 psCircle(V i) : SV_Target {
+    float d = length((i.uv - center) * float2(aspect, 1));
+    float lw = max(0.0012, 2.0 * extra.x); // Line width: at least 2 pixels.
+    float aa = max(0.0005, extra.x);
+    float onLine = 1 - smoothstep(lw * 0.5, lw * 0.5 + aa, abs(d - radius)); // ("line" is a word of HLSL's own.)
+    return float4(color.rgb, onLine * color.a);
+}
 // The capture countdown: seven-segment digits (the same geometry as SevenSegmentCoverage in the core), white with a
 // dark outline, in a box of digits.z image heights, centred.
 static const int masks[10] = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
@@ -81,18 +89,29 @@ float4 psBars(V i) : SV_Target {
         stop();
         _device = device;
         _device->GetImmediateContext(&_immediate);
-        if (FAILED(_device->CreateDeferredContext(0, &_deferred))) return false;
+        // Any failure leaves nothing half made: with no device, every draw returns at once (a constant buffer missing
+        // under a device that is there crashed inside Direct3D at the first draw).
+        if (FAILED(_device->CreateDeferredContext(0, &_deferred))) {
+            stop();
+            return false;
+        }
         ComPtr<ID3DBlob> vertexCode, pixelCode, messages;
-        ComPtr<ID3DBlob> digitsCode, barsCode;
+        ComPtr<ID3DBlob> digitsCode, barsCode, circleCode;
         if (FAILED(D3DCompile(MarkerShader, sizeof(MarkerShader) - 1, nullptr, nullptr, nullptr, "vs", "vs_5_0", 0, 0, &vertexCode, &messages)) ||
             FAILED(D3DCompile(MarkerShader, sizeof(MarkerShader) - 1, nullptr, nullptr, nullptr, "ps", "ps_5_0", 0, 0, &pixelCode, &messages)) ||
             FAILED(D3DCompile(MarkerShader, sizeof(MarkerShader) - 1, nullptr, nullptr, nullptr, "psDigits", "ps_5_0", 0, 0, &digitsCode, &messages)) ||
-            FAILED(D3DCompile(MarkerShader, sizeof(MarkerShader) - 1, nullptr, nullptr, nullptr, "psBars", "ps_5_0", 0, 0, &barsCode, &messages))) {
+            FAILED(D3DCompile(MarkerShader, sizeof(MarkerShader) - 1, nullptr, nullptr, nullptr, "psBars", "ps_5_0", 0, 0, &barsCode, &messages)) ||
+            FAILED(D3DCompile(MarkerShader, sizeof(MarkerShader) - 1, nullptr, nullptr, nullptr, "psCircle", "ps_5_0", 0, 0, &circleCode, &messages))) {
             Log("marker: shader did not compile: %s", messages ? static_cast<const char*>(messages->GetBufferPointer()) : "?");
+            stop();
             return false;
         }
-        if (FAILED(_device->CreatePixelShader(digitsCode->GetBufferPointer(), digitsCode->GetBufferSize(), nullptr, &_digitsShader))) return false;
-        if (FAILED(_device->CreatePixelShader(barsCode->GetBufferPointer(), barsCode->GetBufferSize(), nullptr, &_barsShader))) return false;
+        if (FAILED(_device->CreatePixelShader(digitsCode->GetBufferPointer(), digitsCode->GetBufferSize(), nullptr, &_digitsShader)) ||
+            FAILED(_device->CreatePixelShader(barsCode->GetBufferPointer(), barsCode->GetBufferSize(), nullptr, &_barsShader)) ||
+            FAILED(_device->CreatePixelShader(circleCode->GetBufferPointer(), circleCode->GetBufferSize(), nullptr, &_circleShader))) {
+            stop();
+            return false;
+        }
         D3D11_BUFFER_DESC buffer{};
         buffer.ByteWidth = sizeof(Constants);
         buffer.Usage = D3D11_USAGE_DEFAULT;
@@ -126,6 +145,9 @@ float4 psBars(V i) : SV_Target {
         _targets.clear();
         _vertexShader.Reset();
         _pixelShader.Reset();
+        _circleShader.Reset();
+        _digitsShader.Reset();
+        _barsShader.Reset();
         _constants.Reset();
         _blend.Reset();
         _rasterizer.Reset();
@@ -187,6 +209,19 @@ float4 psBars(V i) : SV_Target {
         for (int i = 0; i < 3; i++) constants.color[i] = image.linearLight ? powf(color[i], 2.2f) : color[i];
         constants.color[3] = 1.f;
         drawWith(_pixelShader.Get(), target, image, constants, window, radius + 0.01f); // The box, its lines and a margin.
+    }
+
+    void Marker::drawCircle(const SourceImage& image, const float ndc[2], float radius, float strength, const float* window) {
+        if (!_device || !image.texture) return;
+        ID3D11RenderTargetView* target = targetOf(image);
+        if (!target) return;
+        Constants constants{};
+        constants.center[0] = (ndc[0] + 1.f) * 0.5f;
+        constants.center[1] = (1.f - ndc[1]) * 0.5f;
+        constants.radius = radius;
+        constants.color[0] = constants.color[1] = constants.color[2] = 1.f; // White, in any encoding.
+        constants.color[3] = std::clamp(strength, 0.f, 1.f);
+        drawWith(_circleShader.Get(), target, image, constants, window, radius + 0.01f);
     }
 
     void Marker::drawCountdown(const SourceImage& image, int seconds, const float ndc[2], float height, const float* window) {

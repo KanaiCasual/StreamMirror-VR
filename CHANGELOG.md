@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.4 - 2026-11-27
+
+- **Headset gaze circle** (Gaze page, off by default, also a quick switch, "Headset circle"): a faint white circle in the headset where your eyes look, so you can check while you play that your eye tracking works and that the stream's ring lands where you look. Only you see it, never the stream. In OpenXR games it shows to both eyes. In SteamVR games, whose stream comes from SteamVR's own picture, it shows only to the eye the stream doesn't take, and goes away during a capture from the headset. Sliders set how faint it is and how large: at 100 % it is exactly the stream's ring. Like the stream's ring, it tightens when you hold your gaze still (a switch turns that off).
+- **A game no longer crashes if the in-headset aids can't be set up**: the calibration marker, the countdown and the edge finder are then left out.
+
 ## 3.1.3 - 2026-11-21
 
 - **No more jumps back in the stream when the GPU is busy** (seen in Microsoft Flight Simulator 2024 on a Pimax Dream Air): OBS could get a picture before the GPU had finished drawing it, and show what that picture held a few frames earlier. Each picture now reaches OBS and the mirror window only once it is drawn, one game frame later than before, and the mirror takes turns over all four of its pictures.

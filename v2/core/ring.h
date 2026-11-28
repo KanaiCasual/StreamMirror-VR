@@ -78,6 +78,10 @@ namespace stream_mirror {
         const float* position() const {
             return _pos;
         }
+        // The ring's size now, as a share of its set size: below 1 while it tightens during a dwell (dwell_shrink).
+        float sizeNow(const Settings& settings) const {
+            return 1.f - settings.dwellShrink * _dwell;
+        }
         void reset();
 
       private:
