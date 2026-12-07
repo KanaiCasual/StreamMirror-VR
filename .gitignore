@@ -3,6 +3,8 @@
 /*
 
 !/.gitignore
+# The README badges' workflow and script.
+!/.github/
 !/README.md
 !/CHANGELOG.md
 !/LICENSE
