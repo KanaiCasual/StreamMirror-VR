@@ -1,0 +1,49 @@
+# Redraws the README's badges (docs/badges/*.svg) from the repository's live numbers and commits them when one changed.
+# They are files of the repository because GitHub's image proxy gives up on shields.io's GitHub badges (see the script).
+name: README badges
+
+on:
+  schedule:
+    - cron: '17 4 * * *' # daily
+  release:
+    types: [published]
+  issues:
+    types: [opened, closed, reopened, deleted, transferred]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-badges
+  cancel-in-progress: false
+
+jobs:
+  badges:
+    runs-on: ubuntu-latest
+    steps:
+      # main, not the release's tag: the badges are committed there.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Draw the badges
+        run: bash .github/scripts/readme-badges.sh docs/badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Commit the badges that changed
+        run: |
+          git add docs/badges
+          if git diff --cached --quiet; then
+            echo "No badge changed."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m 'README badges: current release, downloads and issues'
+          for attempt in 1 2 3; do
+            git push -q origin HEAD:main && exit 0
+            git pull -q --rebase origin main
+          done
+          exit 1

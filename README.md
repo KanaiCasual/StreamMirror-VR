@@ -2,11 +2,11 @@
 
 # StreamMirror VR
 
-[![Latest release](https://img.shields.io/github/v/release/KanaiCasual/StreamMirror-VR?label=latest%20release&color=4DB2FF)](../../releases/latest)
-[![Released](https://img.shields.io/github/release-date/KanaiCasual/StreamMirror-VR?label=released)](../../releases/latest)
-[![Downloads, all versions](https://img.shields.io/github/downloads/KanaiCasual/StreamMirror-VR/total?label=downloads%20%28all%20versions%29)](../../releases)
-[![Downloads, latest version](https://img.shields.io/github/downloads/KanaiCasual/StreamMirror-VR/latest/total?label=downloads%20%28latest%29)](../../releases/latest)
-[![Open issues](https://img.shields.io/github/issues/KanaiCasual/StreamMirror-VR)](../../issues)
+[![Latest release](docs/badges/release.svg)](../../releases/latest)
+[![Released](docs/badges/released.svg)](../../releases/latest)
+[![Downloads, all versions](docs/badges/downloads-total.svg)](../../releases)
+[![Downloads, latest version](docs/badges/downloads-latest.svg)](../../releases/latest)
+[![Open issues](docs/badges/issues.svg)](../../issues)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/hAy2gTF7R2)
 
